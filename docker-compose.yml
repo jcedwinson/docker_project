@@ -1,0 +1,54 @@
+version: '3.8'
+
+services:
+  student_db:
+    image: mysql:9
+    #container_name: student_db
+    # ports:
+    #   - "3307:3306"   # OK (external only)
+    environment:
+      MYSQL_ROOT_PASSWORD: 1234
+      MYSQL_DATABASE: drf_db
+      MYSQL_USER: drf_user
+      MYSQL_PASSWORD: drf_pass
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      retries: 5
+
+  drf_app:
+    build: ./drf_project
+    container_name: drf_app
+    env_file:
+      - ./drf_project/.env.dev
+    depends_on:
+      student_db:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health/"]
+      interval: 30s
+      retries: 5
+    #command: ["./wait-for-mysql.sh", "student_db:3306", "--", "python", "manage.py", "runserver", "0.0.0.0:8000"]
+
+  fastapi_app:
+    build: ./fastapi_project
+    container_name: fastapi_app
+    env_file:
+      - ./fastapi_project/.env.dev
+    depends_on:
+      student_db:
+        condition: service_healthy
+    ports:
+      - "8001:8000"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      retries: 5
+    #command: ["./wait-for-mysql.sh", "student_db:3306", "--", "uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
+
+volumes:
+  mysql_data:
